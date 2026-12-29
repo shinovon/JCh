@@ -379,6 +379,19 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 		started = true;
 		display = Display.getDisplay(this);
 		platform = System.getProperty("microedition.platform");
+		{
+			String v = System.getProperty("cc.nnproject.symbianext.checkTLS12");
+			direct2ch = (v != null && !"false".equals(v))
+					|| System.getProperty("symbianhttpspatch") != null
+					|| System.getProperty("kemulator.mod.version") != null;
+			if (!direct2ch) {
+				// j2me loader check
+				try {
+					Class.forName("javax.microedition.shell.MicroActivity");
+					direct2ch = true;
+				} catch (Throwable ignored) {}
+			}
+		}
 		try {
 			RecordStore r = RecordStore.openRecordStore("jchcookie", false);
 			byte[] b = r.getRecord(1);
