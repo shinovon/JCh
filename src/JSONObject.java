@@ -1,5 +1,5 @@
 /*
-Copyright (c) 2023 Arman Jussupgaliyev
+Copyright (c) 2021-2026 Arman Jussupgaliyev
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -20,21 +20,26 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
 
-
+import java.io.IOException;
+import java.io.OutputStream;
 import java.util.Enumeration;
 import java.util.Hashtable;
 
+/**
+ * JSON Library compatible with CLDC 1.1 & JDK 1.1<br>
+ * Usage:<p><code>JSONObject obj = getObject(str);</code></p>
+ * <b>Use with proguard argument</b>: <p><code>-optimizations !code/simplification/object</code>
+ * @author Shinovon
+ * @version 2.6a (Shrinked)
+ */
 public class JSONObject {
 
-	protected Hashtable table;
+	protected final Hashtable table;
 
 	public JSONObject() {
 		table = new Hashtable();
 	}
 
-	/**
-	 * @deprecated Doesn't adapt nested elements
-	 */
 	public JSONObject(Hashtable table) {
 		this.table = table;
 	}
@@ -51,9 +56,7 @@ public class JSONObject {
 			}
 		} catch (RuntimeException e) {
 			throw e;
-		} catch (Exception e) {
-			e.printStackTrace();
-		}
+		} catch (Exception e) {}
 		throw new RuntimeException("JSON: No value for name: " + name);
 	}
 	
@@ -193,8 +196,16 @@ public class JSONObject {
 		return table.get(name) == Jch.json_null;
 	}
 	
-	public void put(String name, Object json) {
-		table.put(name, json);
+	public void put(String name, Object obj) {
+		table.put(name, Jch.getJSON(obj));
+	}
+	
+	public void put(String name, JSONObject json) {
+		table.put(name, json == null ? Jch.json_null : json);
+	}
+	
+	public void put(String name, String s) {
+		table.put(name, s == null ? Jch.json_null : s);
 	}
 
 	public void put(String name, int i) {
@@ -205,12 +216,16 @@ public class JSONObject {
 		table.put(name, new Long(l));
 	}
 
+//	public void put(String name, double d) {
+//		table.put(name, new Double(d));
+//	}
+
 	public void put(String name, boolean b) {
-		table.put(name, new Boolean(b));
+		table.put(name, b ? Jch.TRUE : Jch.FALSE);
 	}
 	
 	public boolean hasValue(Object object) {
-		return table.contains(object);
+		return table.contains(Jch.getJSON(object));
 	}
 	
 	// hasKey
@@ -237,11 +252,7 @@ public class JSONObject {
 	public String toString() {
 		return build();
 	}
-	
-	public boolean equals(Object obj) {
-		return this == obj || super.equals(obj) ;
-	}
-	
+
 	public String build() {
 		if (size() == 0)
 			return "{}";
@@ -257,6 +268,8 @@ public class JSONObject {
 				s.append(((JSONArray) v).build());
 			} else if (v instanceof String) {
 				s.append("\"").append(Jch.escape_utf8((String) v)).append("\"");
+			} else if (v instanceof String[]) {
+				s.append(((String[]) v)[0]);
 			} else if (v == Jch.json_null) {
 				s.append((String) null);
 			} else {
@@ -269,6 +282,46 @@ public class JSONObject {
 		}
 		s.append("}");
 		return s.toString();
+	}
+	
+	public void write(OutputStream out) throws IOException {
+		out.write((byte) '{');
+		if (size() == 0) {
+			out.write((byte) '}');
+			return;
+		}
+		Enumeration keys = table.keys();
+		while (true) {
+			String k = (String) keys.nextElement();
+			out.write((byte) '"');
+			Jch.writeString(out, k);
+			out.write((byte) '"');
+			out.write((byte) ':');
+			Object v = table.get(k);
+			if (v instanceof JSONObject) {
+				((JSONObject) v).write(out);
+			} else if (v instanceof JSONArray) {
+				((JSONArray) v).write(out);
+			} else if (v instanceof String) {
+				out.write((byte) '"');
+				Jch.writeString(out, (String) v);
+				out.write((byte) '"');
+			} else if (v instanceof String[]) {
+				out.write((((String[]) v)[0]).getBytes("UTF-8"));
+			} else if (v == Jch.json_null) {
+				out.write((byte) 'n');
+				out.write((byte) 'u');
+				out.write((byte) 'l');
+				out.write((byte) 'l');
+			} else {
+				out.write(String.valueOf(v).getBytes("UTF-8"));
+			}
+			if (!keys.hasMoreElements()) {
+				break;
+			}
+			out.write((byte) ',');
+		}
+		out.write((byte) '}');
 	}
 
 	public Enumeration keys() {
@@ -308,12 +361,47 @@ public class JSONObject {
 		}
 		return copy;
 	}
-	
-	void _put(String name, Object obj) {
-		table.put(name, obj);
-	}
-	
-	// TODO: Enumeration elements()
-	// TODO: String keyOf(Object)
 
+	public String format(int l) {
+		int size = size();
+		if (size == 0)
+			return "{}";
+		String t = "";
+		for (int i = 0; i < l; i++) {
+			t = t.concat("  ");
+		}
+		String t2 = t.concat("  ");
+		StringBuffer s = new StringBuffer("{\n");
+		s.append(t2);
+		Enumeration keys = table.keys();
+		int i = 0;
+		while (keys.hasMoreElements()) {
+			String k = (String) keys.nextElement();
+			s.append("\"").append(k).append("\": ");
+			Object v = get(k);
+			if (v instanceof String[])
+				table.put(k, v = Jch.parseJSON(((String[]) v)[0]));
+			if (v instanceof JSONObject) {
+				s.append(((JSONObject) v).format(l + 1));
+			} else if (v instanceof JSONArray) {
+				s.append(((JSONArray) v).format(l + 1));
+			} else if (v instanceof String) {
+				s.append("\"").append(Jch.escape_utf8((String) v)).append("\"");
+			} else if (v == Jch.json_null) {
+				s.append((String) null);
+			} else {
+				s.append(v);
+			}
+			i++;
+			if (i < size) {
+				s.append(",\n").append(t2);
+			}
+		}
+		if (l > 0) {
+			s.append("\n").append(t).append("}");
+		} else {
+			s.append("\n}");
+		}
+		return s.toString();
+	}
 }

@@ -1,5 +1,5 @@
 /*
-Copyright (c) 2023 Arman Jussupgaliyev
+Copyright (c) 2021-2026 Arman Jussupgaliyev
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -20,12 +20,13 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
 
-
+import java.io.IOException;
+import java.io.OutputStream;
 import java.util.Enumeration;
 import java.util.Vector;
 
 public class JSONArray {
-
+	
 	protected Object[] elements;
 	protected int count;
 	
@@ -37,9 +38,7 @@ public class JSONArray {
 		elements = new Object[size];
 	}
 
-	/**
-	 * @deprecated Doesn't adapt nested elements
-	 */
+
 	public JSONArray(Vector vector) {
 		elements = new Object[count = vector.size()];
 		vector.copyInto(elements);
@@ -190,8 +189,17 @@ public class JSONArray {
 		return elements[index] == Jch.json_null;
 	}
 	
-	public void add(Object json) {
-		addElement(json);
+	public void add(Object object) {
+		if (object == this) throw new RuntimeException();
+		addElement(Jch.getJSON(object));
+	}
+	
+	public void add(JSONObject json) {
+		addElement(json == null ? Jch.json_null : json);
+	}
+	
+	public void add(String s) {
+		addElement(s == null ? Jch.json_null : s);
 	}
 	
 	public void add(int i) {
@@ -203,10 +211,21 @@ public class JSONArray {
 	}
 	
 	public void add(boolean b) {
-		addElement(new Boolean(b));
+		addElement(b ? Jch.TRUE : Jch.FALSE);
+	}
+
+	/**
+	 * @deprecated
+	 */
+	public void set(int index, Object object) {
+		if (object == this) throw new RuntimeException();
+		if (index < 0 || index >= count) {
+			throw new RuntimeException("JSON: Index out of bounds: " + index);
+		}
+		elements[index] = Jch.getJSON(object);
 	}
 	
-	public void set(int index, Object json) {
+	public void set(int index, JSONObject json) {
 		if (index < 0 || index >= count) {
 			throw new RuntimeException("JSON: Index out of bounds: " + index);
 		}
@@ -238,11 +257,23 @@ public class JSONArray {
 		if (index < 0 || index >= count) {
 			throw new RuntimeException("JSON: Index out of bounds: " + index);
 		}
-		elements[index] = new Boolean(b);
+		elements[index] = b ? Jch.TRUE : Jch.FALSE;
 	}
 	
-	public void put(int index, Object json) {
+	/**
+	 * @deprecated
+	 */
+	public void put(int index, Object object) {
+		if (object == this) throw new RuntimeException();
+		insertElementAt(Jch.getJSON(object), index);
+	}
+	
+	public void put(int index, JSONObject json) {
 		insertElementAt(json, index);
+	}
+	
+	public void put(int index, String s) {
+		insertElementAt(s, index);
 	}
 	
 	public void put(int index, int i) {
@@ -252,13 +283,13 @@ public class JSONArray {
 	public void put(int index, long l) {
 		insertElementAt(new Long(l), index);
 	}
-	
+
 	public void put(int index, boolean b) {
-		insertElementAt(new Boolean(b), index);
+		insertElementAt(b ? Jch.TRUE : Jch.FALSE, index);
 	}
 	
 	public boolean has(Object object) {
-		return _indexOf(object, 0) != -1;
+		return _indexOf(Jch.getJSON(object), 0) != -1;
 	}
 	
 	public boolean has(int i) {
@@ -270,15 +301,15 @@ public class JSONArray {
 	}
 	
 	public boolean has(boolean b) {
-		return _indexOf(new Boolean(b), 0) != -1;
+		return _indexOf(b ? Jch.TRUE : Jch.FALSE, 0) != -1;
 	}
 	
 	public int indexOf(Object object) {
-		return _indexOf(object, 0);
+		return _indexOf(Jch.getJSON(object), 0);
 	}
 
 	public int indexOf(Object object, int index) {
-		return _indexOf(object, index);
+		return _indexOf(Jch.getJSON(object), index);
 	}
 	
 	public void clear() {
@@ -287,7 +318,7 @@ public class JSONArray {
 	}
 	
 	public boolean remove(Object object) {
-		int i = _indexOf(object, 0);
+		int i = _indexOf(Jch.getJSON(object), 0);
 		if (i == -1) return false;
 		remove(i);
 		return true;
@@ -315,10 +346,6 @@ public class JSONArray {
 	public String toString() {
 		return build();
 	}
-	
-	public boolean equals(Object obj) {
-		return this == obj || super.equals(obj);
-	}
 
 	public String build() {
 		int size = count;
@@ -334,6 +361,8 @@ public class JSONArray {
 				s.append(((JSONArray) v).build());
 			} else if (v instanceof String) {
 				s.append("\"").append(Jch.escape_utf8((String) v)).append("\"");
+			} else if (v instanceof String[]){
+				s.append(((String[]) v)[0]);
 			} else if (v == Jch.json_null) {
 				s.append((String) null);
 			} else {
@@ -346,6 +375,82 @@ public class JSONArray {
 		}
 		s.append("]");
 		return s.toString();
+	}
+
+	public String format(int l) {
+		int size = count;
+		if (size == 0)
+			return "[]";
+		String t = "";
+		for (int i = 0; i < l; i++) {
+			t = t.concat("  ");
+		}
+		String t2 = t.concat("  ");
+		StringBuffer s = new StringBuffer("[\n");
+		s.append(t2);
+		int i = 0;
+		while (i < size) {
+			Object v = elements[i];
+			if (v instanceof String[])
+				v = elements[i] = Jch.parseJSON(((String[]) v)[0]);
+			if (v instanceof JSONObject) {
+				s.append(((JSONObject) v).format(l + 1));
+			} else if (v instanceof JSONArray) {
+				s.append(((JSONArray) v).format(l + 1));
+			} else if (v instanceof String) {
+				s.append("\"").append(Jch.escape_utf8((String) v)).append("\"");
+			} else if (v == Jch.json_null) {
+				s.append((String) null);
+			} else {
+				s.append(v);
+			}
+			i++;
+			if (i < size) {
+				s.append(",\n").append(t2);
+			}
+		}
+		if (l > 0) {
+			s.append("\n").append(t).append("]");
+		} else {
+			s.append("\n]");
+		}
+		return s.toString();
+	}
+	
+	public void write(OutputStream out) throws IOException {
+		int size = count;
+		out.write((byte) '[');
+		if (size == 0) {
+			out.write((byte) ']');
+			return;
+		}
+		int i = 0;
+		while (i < size) {
+			Object v = elements[i];
+			if (v instanceof JSONObject) {
+				((JSONObject) v).write(out);
+			} else if (v instanceof JSONArray) {
+				((JSONArray) v).write(out);
+			} else if (v instanceof String) {
+				out.write((byte) '"');
+				Jch.writeString(out, (String) v);
+				out.write((byte) '"');
+			} else if (v instanceof String[]) {
+				out.write((((String[]) v)[0]).getBytes("UTF-8"));
+			} else if (v == Jch.json_null) {
+				out.write((byte) 'n');
+				out.write((byte) 'u');
+				out.write((byte) 'l');
+				out.write((byte) 'l');
+			} else {
+				out.write(String.valueOf(v).getBytes("UTF-8"));
+			}
+			i++;
+			if (i < size) {
+				out.write((byte) ',');
+			}
+		}
+		out.write((byte) '}');
 	}
 
 	public Enumeration elements() {
@@ -373,7 +478,7 @@ public class JSONArray {
 	public void copyInto(Object[] arr, int offset, int length) {
 		int i = offset;
 		int j = 0;
-		while(i < arr.length && j < length && j < size()) {
+		while (i < arr.length && j < length && j < size()) {
 			arr[i++] = get(j++);
 		}
 	}
@@ -405,7 +510,7 @@ public class JSONArray {
 			throw new RuntimeException("JSON: Index out of bounds: " + index);
 		}
 		if (count == elements.length) grow();
-		int size = count - index;
+		int size = count - index - 1;
 		if (size > 0)
 			System.arraycopy(elements, index, elements, index + 1, size);
 		elements[index] = object;
