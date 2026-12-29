@@ -4,6 +4,7 @@ Copyright (c) 2021-2024 Arman Jussupgaliyev
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.Enumeration;
@@ -176,13 +177,13 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 			try {
 				list.setTitle("Загрузка");
 				Object result = getResult("api/mobile/v2/boards");
-				if(!(result instanceof JSONArray)) {
+				if (!(result instanceof JSONArray)) {
 					throw new RuntimeException("Result not array: " + result);
 				}
 				list.setTitle("Борды");
 				int i = 0;
 				int l = ((JSONArray)result).size();
-				while(i < l) {
+				while (i < l) {
 					JSONObject board = ((JSONArray)result).getObject(i++);
 					String id = board.getNullableString("id");
 					String name = board.getNullableString("name");
@@ -210,21 +211,21 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 				JSONArray posts;
 				try {
 					Object result;
-					if(post != null) {
+					if (post != null) {
 						try {
 							result = getResult("makaba/mobile.fcgi?task=get_thread&board="+bd+"&thread="+id+"&num="+post);
 						} catch (IOException e) {
-							if(e.getMessage().startsWith("404")) {
+							if (e.getMessage().startsWith("404")) {
 								result = getResult(bd + "/arch/res/" + id + ".json");
 							} else throw e;
 						}
-						if(result == null || !(result instanceof JSONArray)) {
+						if (result == null || !(result instanceof JSONArray)) {
 							throw new RuntimeException("Result not array: " + result);
 						}
 						posts = (JSONArray) result;
 
 						result = getResult("api/mobile/v2/info/"+bd+"/"+id);
-						if(result == null || !(result instanceof JSONObject)) {
+						if (result == null || !(result instanceof JSONObject)) {
 							throw new RuntimeException("Result not object: " + result);
 						}
 						j = (JSONObject) result;
@@ -233,44 +234,44 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 						try {
 							result = getResult(bd + "/res/" + id + ".json");
 						} catch (IOException e) {
-							if(e.getMessage().startsWith("404")) {
+							if (e.getMessage().startsWith("404")) {
 								result = getResult(bd + "/arch/res/" + id + ".json");
 							} else throw e;
 						}
-						if(!(result instanceof JSONObject)) {
-							if(result instanceof String && result.toString().startsWith("<!DOCTYPE html>")) {
+						if (!(result instanceof JSONObject)) {
+							if (result instanceof String && result.toString().startsWith("<!DOCTYPE html>")) {
 								getResult(currentBoard + "/arch/res/" + id + ".json");
-								if(!(result instanceof JSONObject)) {
+								if (!(result instanceof JSONObject)) {
 									throw new Exception("404 Тред не найден");
 								}
 							} else {
 								throw new RuntimeException("Result not object: " + result);
 							}
 						}
-						if(result == null || !(result instanceof JSONObject))
+						if (result == null || !(result instanceof JSONObject))
 							return;
 						j = (JSONObject) result;
 						//System.out.println(j);
 						JSONArray th = j.getNullableArray("threads");
-						if(th == null)
+						if (th == null)
 							return;
 						JSONObject t = th.getObject(0);
 						posts = t.getArray("posts");
 					}
 					//threadFrm.addCommand(postCommentCmd);
 					f.addCommand(threadGotoStartCmd);
-					if(j != null) {
+					if (j != null) {
 						f.setTitle("/".concat(bd).concat("/ - ").concat(htmlText(j.getString("title", ""))));
 						postsCount = j.getInt("posts_count", j.getInt("posts", -1));
 					}
 					removeLoadingLabel(f);
-					if(threadFrm == null)
+					if (threadFrm == null)
 						return;
 					parsePosts(f, posts, false, false, false);
-				} catch (InterruptedException e) {
+				} catch (InterruptedException ignored) {
 				} catch (Throwable e) {
 					e.printStackTrace();
-					if(f != null) {
+					if (f != null) {
 						removeLoadingLabel(f);
 						addLoadingLabel(f, "Ошибка!");
 						StringItem s = new StringItem(null, e.toString());
@@ -278,8 +279,7 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 						f.append(s);
 					}
 				}
-			} catch (Exception e) {
-			}
+			} catch (Exception ignored) {}
 			return;
 		case RUN_BOARD: {
 			JSONObject j = null;
@@ -289,20 +289,20 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 			links2.clear();
 			try {
 				Object result = getResult(currentBoard + (simpleThreads ? "/threads.json" : "/catalog.json"));
-				if(!(result instanceof JSONObject))
+				if (!(result instanceof JSONObject))
 					throw new RuntimeException("Result not object: " + result);
 				j = (JSONObject) result;
-				if(j == null || !(result instanceof JSONObject))
+				if (j == null || !(result instanceof JSONObject))
 					return;
 				JSONArray th = j.getNullableArray("threads");
-				if(th == null)
+				if (th == null)
 					return;
 				j = null;
 				removeLoadingLabel(f);
-				if(boardFrm == null) return;
-				if(simpleThreads) {
+				if (boardFrm == null) return;
+				if (simpleThreads) {
 					int l = th.size();
-					for(int i = 0; i < l && i < 20; i++) {
+					for (int i = 0; i < l && i < 20; i++) {
 						JSONObject thread = th.getObject(i);
 						StringItem s = new StringItem("#" + thread.getString("num", ""),
 								htmlText(thread.getString("subject", "")));
@@ -316,7 +316,7 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 					catalogIndex = 0;
 					parsePosts(f, th, false, false, true);	
 				}
-			} catch (InterruptedException e) {
+			} catch (InterruptedException ignored) {
 			} catch (Throwable e) {
 				e.printStackTrace();
 				try {
@@ -332,11 +332,11 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 		}
 		case RUN_THUMBNAILS: {
 			try {
-				while(running) {
+				while (running) {
 					synchronized(thumbLoadLock) {
 						thumbLoadLock.wait();
 					}
-					while(thumbsToLoad.size() > 0) {
+					while (thumbsToLoad.size() > 0) {
 						int i = 0;
 						Object[] o = (Object[]) thumbsToLoad.elementAt(i);
 						thumbsToLoad.removeElementAt(i);
@@ -363,7 +363,7 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 				(lastThread = new Thread(j)).start();
 				j.wait();
 			}
-		} catch (Exception e) {}
+		} catch (Exception ignored) {}
 	}
 	
 	protected void destroyApp(boolean b) {
@@ -374,7 +374,7 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 	}
 
 	protected void startApp() {
-		if(started)
+		if (started)
 			return;
 		started = true;
 		display = Display.getDisplay(this);
@@ -400,8 +400,7 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 					index = str.indexOf(';');
 				}
 			}
-		} catch (Exception e) {
-		}
+		} catch (Exception ignored) {}
 		cookCookies();
 		tidy = new Tidy();
 		Form f = new Form("Jch - Главная");
@@ -427,11 +426,11 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 		btn3.setDefaultCommand(openByLinkItemCmd);
 		btn3.setItemCommandListener(midlet);
 		f.append(btn3);
-		if(version == null)
+		if (version == null)
 			version = midlet.getAppProperty("MIDlet-Version");
 		try {
 			RecordStore r = RecordStore.openRecordStore(CONFIG_RECORD_NAME, false);
-			JSONObject j = getObject(new String(r.getRecord(1), "UTF-8"));
+			JSONObject j = parseObject(new String(r.getRecord(1), "UTF-8"));
 			r.closeRecordStore();
 			direct2ch = j.getBoolean("direct", direct2ch);
 			instanceUrl = j.getString("instance", instanceUrl);
@@ -441,9 +440,9 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 			filePreview = j.getBoolean("filepreview", filePreview);
 			directFile = j.getBoolean("directfile", directFile);
 			simpleThreads = j.getBoolean("simplethreads", simpleThreads);
-		} catch (Exception e) {}
+		} catch (Exception ignored) {}
 		// авто замена прокси для старых дев билдов
-		if(apiProxyUrl == null || apiProxyUrl.length() < 2 || apiProxyUrl.endsWith("=")) {
+		if (apiProxyUrl == null || apiProxyUrl.length() < 2 || apiProxyUrl.endsWith("=")) {
 			apiProxyUrl = DEFAULT_PROXY_URL;
 		}
 		start(RUN_THUMBNAILS);
@@ -451,11 +450,11 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 		// потому что в эмуляторах оно действительно выглядит как говно
 		String s = System.getProperty("os.name");
 		l: {
-			if(s != null) {
+			if (s != null) {
 				s = s.toLowerCase();
 				String k = System.getProperty("kemulator.mod.versionint");
 				if (k != null && Integer.parseInt(k) > 20) break l;
-				if(s.indexOf("nux") != -1 || s.indexOf("win") != -1 || s.indexOf("mac") != -1) {
+				if (s.indexOf("nux") != -1 || s.indexOf("win") != -1 || s.indexOf("mac") != -1) {
 					f.append("\n\nВ эмуляторах содержимое постов может отображаться некорректно!");
 				}
 			}
@@ -465,20 +464,20 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 	}
 
 	public void commandAction(Command c, Displayable d) {
-		if(c == exitCmd) {
+		if (c == exitCmd) {
 			destroyApp();
 			return;
 		}
-		if(c == backCmd) {
-			if(d == boardFrm) {
+		if (c == backCmd) {
+			if (d == boardFrm) {
 				display.setCurrent(mainFrm);
 				boardFrm.deleteAll();
 				boardFrm = null;
 				return;
 			}
-			if(d == threadFrm) {
+			if (d == threadFrm) {
 				display.setCurrent(boardFrm != null ? boardFrm : mainFrm);
-				if(lastThread != null && lastThread.isAlive()) {
+				if (lastThread != null && lastThread.isAlive()) {
 					lastThread.interrupt();
 					lastThread = null;
 				}
@@ -489,18 +488,18 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 				System.gc();
 				return;
 			}
-			if(d == aboutFrm) {
+			if (d == aboutFrm) {
 				display.setCurrent(mainFrm);
 				clearThreadData();
 				aboutFrm = null;
 				return;
 			}
-			if(d instanceof List) {
+			if (d instanceof List) {
 				display.setCurrent(mainFrm);
 				boardsList = null;
 				return;
 			}
-			if(d == settingsFrm) {
+			if (d == settingsFrm) {
 				direct2ch = setChoice.isSelected(0);
 				directFile = setChoice.isSelected(1);
 				time2ch = setChoice.isSelected(2);
@@ -512,8 +511,7 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 				display.setCurrent(mainFrm);
 				try {
 					RecordStore.deleteRecordStore(CONFIG_RECORD_NAME);
-				} catch (Throwable e) {
-				}
+				} catch (Throwable ignored) {}
 				try {
 					RecordStore r = RecordStore.openRecordStore(CONFIG_RECORD_NAME, true);
 					JSONObject j = new JSONObject();
@@ -529,18 +527,17 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 					
 					r.addRecord(b, 0, b.length);
 					r.closeRecordStore();
-				} catch (Exception e) {
-				}
+				} catch (Exception ignored) {}
 				return;
 			}
-			if(d instanceof TextBox) {
+			if (d instanceof TextBox) {
 				display.setCurrent(mainFrm);
 				return;
 			}
 			display.setCurrent(settingsFrm);
 			return;
 		}
-		if(c == aboutCmd) {
+		if (c == aboutCmd) {
 			Form f = new Form("Jch - О программе");
 			f.addCommand(backCmd);
 			f.setCommandListener(midlet);
@@ -548,21 +545,20 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 			f.append(s = new StringItem(null, ""));
 			parseHtmlText(f, replace(aboutText, "<ver>", version));
 			display(aboutFrm = f);
-			if(platform.indexOf("S60") > -1 && platform.indexOf("=3.2") == -1)
+			if (platform.indexOf("S60") != -1 && platform.indexOf("=3.2") == -1)
 			try {
 				display.setCurrentItem(s);
-			} catch (Throwable e) {
-			}
+			} catch (Throwable ignored) {}
 			return;
 		}
-		if(c == List.SELECT_COMMAND) {
+		if (c == List.SELECT_COMMAND) {
 			int i = ((List)d).getSelectedIndex();
-			if(i == -1) return;
+			if (i == -1) return;
 			board(split(((List)d).getString(i), '/')[1]);
 			return;
 		}
-		if(c == settingsCmd) {
-			if(settingsFrm == null) {
+		if (c == settingsCmd) {
+			if (settingsFrm == null) {
 				Form f = new Form("Jch - Настройки");
 				f.addCommand(backCmd);
 				f.addCommand(importUsercodeCmd);
@@ -581,19 +577,19 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 			display(settingsFrm);
 			return;
 		}
-		if(c == textOkCmd && d instanceof TextBox) {
-			if(cookies == null)
+		if (c == textOkCmd && d instanceof TextBox) {
+			if (cookies == null)
 				cookies = new Hashtable();
 			cookies.put("usercode_auth", ((TextBox)d).getString());
 			saveCookies();
 			display.setCurrent(mainFrm);
 			return;
 		}
-		if(c == threadGotoStartCmd) {
+		if (c == threadGotoStartCmd) {
 			openThread(currentThread, currentBoard, null);
 			return;
 		}
-		if(c == linkOkCmd) {
+		if (c == linkOkCmd) {
 			String s = ((TextBox)d).getString();
 			s = sub(s, "https:");
 			s = sub(s, "http:");
@@ -603,12 +599,12 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 			s = sub(s, "life");
 			s = sub(s, "su");
 			s = sub(s, "/");
-			if(s.indexOf("/") == -1) {
+			if (s.indexOf("/") == -1) {
 				display(mainFrm);
 				return;
 			}
 			String brd = s.substring(0, s.indexOf('/'));
-			if(brd.length() == 0 || brd.equals("res")) {
+			if (brd.length() == 0 || brd.equals("res")) {
 				display(mainFrm);
 				return;
 			}
@@ -616,19 +612,19 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 			s = s.substring(s.indexOf('/'));
 			//System.out.println(s);
 			s = sub(s, "/res");
-			if(s.indexOf("/") == -1) {
+			if (s.indexOf("/") == -1) {
 				display(mainFrm);
 				return;
 			}
 			s = sub(s, "/");
-			if(s.indexOf(".html") == -1) {
+			if (s.indexOf(".html") == -1) {
 				display(mainFrm);
 				return;
 			}
 			String tid = s.substring(0, s.indexOf(".html"));
 			s = s.substring(s.indexOf(".html") + 5);
 			String pid = null;
-			if(s.indexOf("#") != -1) {
+			if (s.indexOf("#") != -1) {
 				pid = s.substring(s.indexOf('#') + 1);
 			}
 			//System.out.println(tid);
@@ -636,7 +632,7 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 			openThread(tid, brd, pid);
 			return;
 		}
-		if(c == importUsercodeCmd) {
+		if (c == importUsercodeCmd) {
 			final TextBox t = new TextBox("Импорт юзеркода", "", 100, TextField.ANY);
 			t.addCommand(backCmd);
 			t.addCommand(textOkCmd);
@@ -647,14 +643,14 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 	}
 
 	private static String sub(String s, String sub) {
-		if(s.startsWith(sub)) {
+		if (s.startsWith(sub)) {
 			s = s.substring(sub.length());
 		}
 		return s;
 	}
 
 	public void itemStateChanged(Item item) {
-		if(item == setChoice) {
+		if (item == setChoice) {
 			direct2ch = setChoice.isSelected(0);
 			directFile = setChoice.isSelected(1);
 			time2ch = setChoice.isSelected(2);
@@ -675,24 +671,24 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 	}
 
 	public void commandAction(Command c, Item item) {
-		if(c == boardFieldCmd) {
+		if (c == boardFieldCmd) {
 			board(boardField.getString());
 			return;
 		}
-		if(c == openThreadCmd) {
+		if (c == openThreadCmd) {
 			// открытие треда
 			openThread(item.getLabel() == null ? ((StringItem)item).getText().substring(1) : item.getLabel().substring(1));
 			return;
 		}
-		if(c == fileImgItemOpenCmd) {
+		if (c == fileImgItemOpenCmd) {
 			// открытие файла
 			String path = (String) files.get(item);
 			if (path == null) {
 				path = (String) files2.get(item);
 			}
-			if(path != null) {
+			if (path != null) {
 				try {
-					if(midlet.platformRequest(prepareUrl(path, directFile ? null : apiProxyUrl, instanceUrl, true))) {
+					if (midlet.platformRequest(prepareUrl(path, directFile ? null : apiProxyUrl, instanceUrl, true))) {
 						//notifyDestroyed();
 					}
 				} catch (Exception e) {
@@ -701,33 +697,32 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 			}
 			return;
 		}
-		if(c == postLinkItemCmd) {
+		if (c == postLinkItemCmd) {
 			String path = (String) links.get(item);
 			if (path == null) {
 				path = (String) links2.get(item);
 			}
 			//System.out.println(path);
-			if(path != null) {
+			if (path != null) {
 				// парс внутренней ссылки
-				if(path.startsWith("/") || path.startsWith("https://2ch.hk/") || path.startsWith("https://2ch.life/") || path.startsWith("https://".concat(instanceUrl).concat("/"))) {
-					if(path.indexOf("/res/") != -1 && path.indexOf(".html") != -1) {
+				if (path.startsWith("/") || path.startsWith("https://2ch.hk/") || path.startsWith("https://2ch.life/") || path.startsWith("https://".concat(instanceUrl).concat("/"))) {
+					if (path.indexOf("/res/") != -1 && path.indexOf(".html") != -1) {
 						String bd = path;
 						bd = bd.substring(0, bd.indexOf("/res/"));
 						bd = bd.substring(bd.lastIndexOf('/')+1);
 						String tid = path;
 						tid = tid.substring(tid.indexOf("/res/") + 5, tid.indexOf(".html"));
 						//System.out.println(tid);
-						if(path.indexOf("html#") != -1) {
+						if (path.indexOf("html#") != -1) {
 							String cid = path;
 							cid = cid.substring(cid.indexOf("html#") + 5);
 							//System.out.println(cid);
-							if(tid.equals(currentThread)) {
+							if (tid.equals(currentThread)) {
 								Item i = (Item) comments.get(cid);
-								if(i != null) {
+								if (i != null) {
 									try {
 										display.setCurrentItem(i);
-									} catch(Throwable e) {
-									}
+									} catch(Throwable ignored) {}
 								} else {
 									openThread(tid, bd, cid);
 								}
@@ -735,17 +730,17 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 								openThread(tid, bd, cid);
 							}
 						} else {
-							if(currentThread != null && currentThread.equalsIgnoreCase(tid)) return;
+							if (currentThread != null && currentThread.equalsIgnoreCase(tid)) return;
 							openThread(tid, bd);
 						}
 					} else {
 						try {
 							// прокси теперь не глайп поэтому не проксируем
-							if(midlet.platformRequest(path)) {
+							if (midlet.platformRequest(path)) {
 								//notifyDestroyed();
 							}
 							/*
-							if(midlet.platformRequest(prepareUrl(path, directFile ? null : fileProxyUrl, instanceUrl))) {
+							if (midlet.platformRequest(prepareUrl(path, directFile ? null : fileProxyUrl, instanceUrl))) {
 								//notifyDestroyed();
 							}
 							*/
@@ -755,7 +750,7 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 					}
 				} else {
 					try {
-						if(midlet.platformRequest(path)) {
+						if (midlet.platformRequest(path)) {
 							//notifyDestroyed();
 						}
 					} catch (Exception e) {
@@ -767,12 +762,12 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 		}
 		if (c == postSpoilerItemCmd) {
 			String t = (String) spoilers.get(item);
-			if(t != null) {
+			if (t != null) {
 				String l = (String) links.get(item);
 				StringItem s = ((StringItem) item);
 				s.setText(t);
 				//s.setDefaultCommand(null);
-				if(l == null) {
+				if (l == null) {
 					s.setItemCommandListener(null);
 				} else {
 					s.removeCommand(postSpoilerItemCmd);
@@ -783,37 +778,37 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 			}
 			return;
 		}
-		if(c == nextPostsItemCmd) {
+		if (c == nextPostsItemCmd) {
 			clearThreadData();
 			currentIndex += maxPostsCount;
 			threadFrm.deleteAll();
 			parsePosts(threadFrm, cachedPosts, true, false, false);
 			return;
 		}
-		if(c == prevPostsItemCmd) {
+		if (c == prevPostsItemCmd) {
 			clearThreadData();
 			currentIndex -= maxPostsCount;
-			if(currentIndex < 0) currentIndex = 0;
+			if (currentIndex < 0) currentIndex = 0;
 			threadFrm.deleteAll();
 			parsePosts(threadFrm, cachedPosts, true, false, false);
 			return;
 		}
-		if(c == nextThreadsItemCmd) {
+		if (c == nextThreadsItemCmd) {
 			clearThreadData();
 			catalogIndex += maxPostsCount;
 			boardFrm.deleteAll();
 			parsePosts(boardFrm, cachedThreads, true, false, true);
 			return;
 		}
-		if(c == prevThreadsItemCmd) {
+		if (c == prevThreadsItemCmd) {
 			clearThreadData();
 			catalogIndex -= maxPostsCount;
 			boardFrm.deleteAll();
 			parsePosts(boardFrm, cachedThreads, true, false, true);
 			return;
 		}
-		if(c == boardsItemCmd) {
-			if(boardsList != null) {
+		if (c == boardsItemCmd) {
+			if (boardsList != null) {
 				display(boardsList);
 				return;
 			}
@@ -825,7 +820,7 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 			start(RUN_BOARDS);
 			return;
 		}
-		if(c == openByLinkItemCmd) {
+		if (c == openByLinkItemCmd) {
 			TextBox t = new TextBox("", "", 200, TextField.URL);
 			t.setTitle("URL");
 			t.addCommand(linkOkCmd);
@@ -845,7 +840,7 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 	}
 
 	private static void openThread(final String id, final String bd, final String post) {
-		if(lastThread != null && lastThread.isAlive()) {
+		if (lastThread != null && lastThread.isAlive()) {
 			lastThread.interrupt();
 			lastThread = null;
 		}
@@ -866,12 +861,12 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 		int l = posts.size();
 		int count = catalog ? threadsCount : postsCount;
 		int idx = catalog ? catalogIndex : currentIndex;
-		if(offset && idx != 0) {
+		if (offset && idx != 0) {
 			StringItem s = new StringItem(null, "");
 			f.append(s);
 			StringItem btn = new StringItem(null, catalog ? "Предыдущие треды" : "Предыдущие посты");
 			btn.setLayout(Item.LAYOUT_CENTER);
-			if(catalog) {
+			if (catalog) {
 				btn.addCommand(prevThreadsItemCmd);
 				btn.setDefaultCommand(prevThreadsItemCmd);
 			} else {
@@ -880,25 +875,24 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 			}
 			btn.setItemCommandListener(midlet);
 			f.append(btn);
-			if(platform.indexOf("S60") > -1 && platform.indexOf("=3.2") == -1)
+			if (platform.indexOf("S60") != -1 && platform.indexOf("=3.2") == -1)
 			try {
 				display.setCurrentItem(s);
-			} catch (Throwable e) {
-			}
+			} catch (Throwable ignored) {}
 		}
-		for(int i = 0; i < l /*&& i < 30*/; i++) {
+		for (int i = 0; i < l /*&& i < 30*/; i++) {
 			try {
 				Thread.sleep(1);
 			} catch (InterruptedException e) {
 				return;
 			}
-			if(i + idx >= l || (count > 0 ? i + idx >= count : false)) {
+			if (i + idx >= l || (count > 0 ? i + idx >= count : false)) {
 				//System.out.println("limit: " + (i + currentIndex) + " " + postsCount);
 				return;
 			}
-			if(i >= maxPostsCount) {
-				if(!offset) {
-					if(catalog) {
+			if (i >= maxPostsCount) {
+				if (!offset) {
+					if (catalog) {
 						catalogIndex = 0;
 						cachedThreads = posts;
 					} else {
@@ -908,7 +902,7 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 				}
 				StringItem btn = new StringItem(null, catalog ? "Следующие треды" : "Следующие посты");
 				btn.setLayout(Item.LAYOUT_CENTER);
-				if(catalog) {
+				if (catalog) {
 					btn.addCommand(nextThreadsItemCmd);
 					btn.setDefaultCommand(nextThreadsItemCmd);
 				} else {
@@ -925,7 +919,7 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 				//System.out.println(post);
 				String num = post.getString("num", "");
 				//System.out.println(post.toString());
-				if(search || catalog) {
+				if (search || catalog) {
 					// заголовок поста для формы поиска
 					StringItem title = new StringItem(null, htmlText(post.getString("name", "")).concat("\n").concat(time2ch ? post.getString("date", "") : parsePostDate(post.getLong("timestamp", 0))));
 					title.setFont(smallBoldFont);
@@ -958,9 +952,9 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 				*/
 				parseHtmlText(f, post.getString("comment", ""));
 				
-				if(files != null) {
+				if (files != null) {
 					int fl = files.size();
-					for(int fi = 0; fi < fl && fi < 5; fi++) {
+					for (int fi = 0; fi < fl && fi < 5; fi++) {
 						JSONObject file = files.getObject(fi);
 						String name = catalog ? null : file.getString("displayname", file.getString("name", ""));
 						ImageItem fitem = new ImageItem(name, null, 0, name);
@@ -969,7 +963,7 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 						fitem.setDefaultCommand(fileImgItemOpenCmd);
 						fitem.setItemCommandListener(midlet);
 						(f == boardFrm ? Jch.files2 : Jch.files).put(fitem, file.getString("path", null));
-						if(filePreview) {
+						if (filePreview) {
 							thumbsToLoad.addElement(new Object[] { file.getString("thumbnail", null), fitem });
 							synchronized(thumbLoadLock) {
 								thumbLoadLock.notifyAll();
@@ -1004,7 +998,7 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 	}
 	
 	private static String n(int n) {
-		if(n < 10) {
+		if (n < 10) {
 			return "0".concat(Integer.toString(n));
 		} else return i(n);
 	}
@@ -1016,8 +1010,8 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 	
 	private static void parseHtmlText(Form f, String s) {
 		// новый парс
-		System.out.println(s);
-		recursionParse(f, tidy.parseDOM("<html>".concat(s).concat("</html>")).getDocumentElement().getChildNodes());
+//		System.out.println(s);
+		recursionParse(f, tidy.parseDOM("<html>".concat(s.concat("</html>"))).getDocumentElement().getChildNodes());
 		// здесь покоится старый парс на регексах
 	}
 	
@@ -1030,22 +1024,22 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 	}
 
 	private static Font getFont(int i, int j, int k) {
-		if(i == 0) {
-			if(k == Font.SIZE_SMALL) {
-				if(j == Font.STYLE_BOLD) {
+		if (i == 0) {
+			if (k == Font.SIZE_SMALL) {
+				if (j == Font.STYLE_BOLD) {
 					return smallBoldFont;
 				}
-				if(j == Font.STYLE_ITALIC) {
+				if (j == Font.STYLE_ITALIC) {
 					return smallItalicFont;
 				}
-				if(j == Font.STYLE_PLAIN) {
+				if (j == Font.STYLE_PLAIN) {
 					return smallPlainFont;
 				}
-				if(j == Font.STYLE_UNDERLINED) {
+				if (j == Font.STYLE_UNDERLINED) {
 					return smallUnderlinedFont;
 				}
 			}
-			if(k == Font.SIZE_LARGE && j == Font.STYLE_BOLD) {
+			if (k == Font.SIZE_LARGE && j == Font.STYLE_BOLD) {
 				return largeBoldFont;
 			}
 		}
@@ -1055,24 +1049,24 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 	// парс в рекурсии
 	private static void recursionParse(Form f, NodeList nl) {
 		int l = nl.getLength();
-		for(int i = 0; i < l; i++) {
+		for (int i = 0; i < l; i++) {
 			Node n = nl.item(i);
 			
 			String k = n.getNodeName();
-			if(k.equals("head")) {
+			if (k.equals("head")) {
 				continue;
 			}
 			String v = n.getNodeValue();
 			//System.out.println(k + " " + v);
-			if(k.equals("br") || k.equals("p")) { //TODO: <p> tag parsing
+			if (k.equals("br") || k.equals("p")) { //TODO: <p> tag parsing
 				f.append("\n");
 			}
-			if(k.equals("#text")) {
+			if (k.equals("#text")) {
 				boolean b = true;
 				int fstyle = Font.STYLE_PLAIN;
 				int fsize = Font.SIZE_SMALL;
 				int layout = 0;
-				/*if(v.startsWith("\r\n")) {
+				/*if (v.startsWith("\r\n")) {
 					layout |= Item.LAYOUT_NEWLINE_BEFORE;
 					v = v.substring(4);
 				}*/
@@ -1081,21 +1075,21 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 				StringItem st = new StringItem(null, v);
 				st.setLayout(Item.LAYOUT_2);
 				boolean spoil = false;
-				if(n.getParentNode() != null) {
+				if (n.getParentNode() != null) {
 					Node pn = n;
 					String pk;
 					// проверка всех родительских нодов
-					while(!((pn = pn.getParentNode()) == null || (pk = pn.getNodeName()).equals("body"))) {
+					while (!((pn = pn.getParentNode()) == null || (pk = pn.getNodeName()).equals("body"))) {
 						//System.out.println(":PARENT NODE " + pk);
 						// стили текста
-						if(pk.equals("a")) {
+						if (pk.equals("a")) {
 							String link = null;
 							NamedNodeMap atr = pn.getAttributes();
-							if(atr.getNamedItem("href") != null) {
+							if (atr.getNamedItem("href") != null) {
 								link = atr.getNamedItem("href").getNodeValue();
 							}
 							// ссылки в спойлерах
-							if(!spoil) {
+							if (!spoil) {
 								st.addCommand(postLinkItemCmd);
 								st.setDefaultCommand(postLinkItemCmd);
 								st.setItemCommandListener(midlet);
@@ -1103,18 +1097,18 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 							(f == boardFrm ? links2 : links).put(st, link);
 							continue;
 						}
-						if(pk.equals("span")) {
+						if (pk.equals("span")) {
 							spoil = true;
 							String cls = null;
 							NamedNodeMap atr = pn.getAttributes();
-							if(atr.getNamedItem("class") != null) {
+							if (atr.getNamedItem("class") != null) {
 								cls = atr.getNamedItem("class").getNodeValue();
 							}
-							if(cls == null) continue;
-							if(cls.equals("u") || cls.equals("o")) {
+							if (cls == null) continue;
+							if (cls.equals("u") || cls.equals("o")) {
 								fstyle |= Font.STYLE_UNDERLINED;
 							}
-							if(cls.equals("spoiler")) {
+							if (cls.equals("spoiler")) {
 								st.setText("[спойлер]");
 								st.addCommand(postSpoilerItemCmd);
 								st.setDefaultCommand(postSpoilerItemCmd);
@@ -1123,27 +1117,27 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 							}
 							continue;
 						}
-						if(pk.equals("b") || pk.equals("strong") || (pk.length() == 2 && pk.startsWith("h"))) {
+						if (pk.equals("b") || pk.equals("strong") || (pk.length() == 2 && pk.startsWith("h"))) {
 							fstyle |= Font.STYLE_BOLD;
-							if(pk.equals("h1")) {
+							if (pk.equals("h1")) {
 								fsize = Font.SIZE_LARGE;
-							} else if(pk.equals("h2")) {
+							} else if (pk.equals("h2")) {
 								fsize = Font.SIZE_MEDIUM;
 							}
 							continue;
 						}
-						if(pk.equals("em") || pk.equals("i")) {
+						if (pk.equals("em") || pk.equals("i")) {
 							fstyle |= Font.STYLE_ITALIC;
 							continue;
 						}
-						if(pk.equals("sub")) {
+						if (pk.equals("sub")) {
 							fstyle |= Font.STYLE_UNDERLINED;
 							continue;
 						}
 					}
 				}
 				// пробел, чтоб тексты не слипались
-				if(v.endsWith(" ") && !spoil) {
+				if (v.endsWith(" ") && !spoil) {
 					st.setText(v.substring(0, v.length()-1));
 					f.append(st);
 					b = false;
@@ -1155,8 +1149,8 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 				Font font = getFont(0, fstyle, fsize);
 				st.setFont(font);
 				
-				if(b) f.append(st);
-			} else if(n.hasChildNodes()) {
+				if (b) f.append(st);
+			} else if (n.hasChildNodes()) {
 				// рекусрия
 				recursionParse(f, n.getChildNodes());
 			}
@@ -1164,7 +1158,7 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 	}
 	
 	private static void display(Alert a, Displayable d) {
-		if(d == null) {
+		if (d == null) {
 			display.setCurrent(a);
 			return;
 		}
@@ -1172,7 +1166,7 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 	}
 
 	private static void display(Displayable d) {
-		if(d instanceof Alert) {
+		if (d instanceof Alert) {
 			Displayable c;
 			display((Alert) d, (c = display.getCurrent()) instanceof Alert ? mainFrm : c);
 			return;
@@ -1182,11 +1176,11 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 
 	private static void board(String txt) {
 		txt = txt.toLowerCase();
-		if(txt.length() <= 0)
+		if (txt.length() <= 0)
 			return;
-		if(txt.startsWith("/"))
+		if (txt.startsWith("/"))
 			txt = txt.substring(1);
-		if(txt.endsWith("/"))
+		if (txt.endsWith("/"))
 			txt = txt.substring(0, txt.length() - 1);
 		Form f = new Form("Jch - /".concat(currentBoard = txt).concat("/"));
 		f.addCommand(backCmd);
@@ -1197,7 +1191,7 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 	}
 
 	private static void addLoadingLabel(Form f, String s) {
-		if(f == null) return;
+		if (f == null) return;
 		tempLoadingLabel = new StringItem(null, s);
 		tempLoadingLabel.setFont(smallPlainFont);
 		tempLoadingLabel.setLayout(Item.LAYOUT_CENTER);
@@ -1205,7 +1199,7 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 	}
 
 	private static void removeLoadingLabel(Form f) {
-		if(tempLoadingLabel != null && loadingLabelIndex != -1) {
+		if (tempLoadingLabel != null && loadingLabelIndex != -1) {
 			f.delete(loadingLabelIndex);
 			tempLoadingLabel = null;
 			loadingLabelIndex = -1;
@@ -1232,13 +1226,13 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 		String s2 = s;
 		Object result = getString(prepareUrl(s, proxy, inst, false));
 		// пустой ответ
-		if(result.toString().length() == 0) throw new IOException("Empty response: " + s2);
+		if (result.toString().length() == 0) throw new IOException("Empty response: " + s2);
 		// проверка на жсон
 		char c = ((String) result).charAt(0);
-		if(c == '{')
-			return getObject((String) result);
-		else if(c == '[')
-			return getArray((String) result);
+		if (c == '{')
+			return parseObject((String) result);
+		else if (c == '[')
+			return parseArray((String) result);
 		return result;
 	}
 
@@ -1247,13 +1241,13 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 	}
 
 	private static String prepareUrl(String url, String proxy, String inst, boolean addCookie) {
-		if(url.startsWith("/")) url = url.substring(1);
-		if(url.endsWith("&") || url.endsWith("?"))
+		if (url.startsWith("/")) url = url.substring(1);
+		if (url.endsWith("&") || url.endsWith("?"))
 			url = url.substring(0, url.length() - 1);
-		if(proxy != null && proxy.length() > 1) {
+		if (proxy != null && proxy.length() > 1) {
 			//конкатконкатконкатконкатконкат
 			url = proxy.concat(encodeUrl("https://".concat(inst).concat("/").concat(url)));
-			if(addCookie && cookiesStr != null) {
+			if (addCookie && cookiesStr != null) {
 				url = url.concat("&c=").concat(encodeUrl(cookiesStr));
 			}
 		} else {
@@ -1284,13 +1278,13 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 	
 	private static String[] split(String str, char d) {
 		int i = str.indexOf(d);
-		if(i == -1)
+		if (i == -1)
 			return new String[] {str};
 		Vector v = new Vector();
 		v.addElement(str.substring(0, i));
-		while(i != -1) {
+		while (i != -1) {
 			str = str.substring(i + 1);
-			if((i = str.indexOf(d)) != -1)
+			if ((i = str.indexOf(d)) != -1)
 				v.addElement(str.substring(0, i));
 			i = str.indexOf(d);
 		}
@@ -1347,12 +1341,12 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 		ByteArrayOutputStream o = null;
 		try {
 			hc.setRequestMethod("GET");
-			if(cookiesStr != null) {
+			if (cookiesStr != null) {
 				hc.setRequestProperty("Cookie", cookiesStr);
 			}
 			//hc.setRequestProperty("Accept-Encoding", "identity");
 			int r = hc.getResponseCode();
-			if(r >= 400 && r != 401) throw new IOException(r + " " + hc.getResponseMessage());
+			if (r >= 400 && r != 401) throw new IOException(r + " " + hc.getResponseMessage());
 			int redirects = 0;
 			while (r == 301 || r == 302 || r == 303) {
 				String redir = hc.getHeaderField("Location");
@@ -1365,10 +1359,10 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 				hc.close();
 				hc = (HttpConnection) open(redir, Connector.READ);
 				hc.setRequestMethod("GET");
-				if(cookiesStr != null) {
+				if (cookiesStr != null) {
 					hc.setRequestProperty("Cookie", cookiesStr);
 				}
-				if(redirects++ > 3) {
+				if (redirects++ > 3) {
 					throw new IOException("Too many redirects!");
 				}
 			}
@@ -1380,15 +1374,15 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 						break;
 					String v = hc.getHeaderField(i);
 					//System.out.println(k + ": " + v);
-					if(k.equalsIgnoreCase("set-cookie")) {
-						//if(v.indexOf("code_auth=") != -1) {
+					if (k.equalsIgnoreCase("set-cookie")) {
+						//if (v.indexOf("code_auth=") != -1) {
 						cookies = true;
 						addCookie(v);
 						//}
 					}
 				}
 			}
-			if(r == 401) throw new IOException(r + " " + hc.getResponseMessage());
+			if (r == 401) throw new IOException(r + " " + hc.getResponseMessage());
 			is = hc.openInputStream();
 			o = new ByteArrayOutputStream();
 			byte[] buf = new byte[256];
@@ -1396,7 +1390,7 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 			while ((len = is.read(buf)) != -1) {
                o.write(buf, 0, len);
 			}
-			if(cookies)
+			if (cookies)
 				saveCookies();
 			return o.toByteArray();
 		} catch (NullPointerException e) {
@@ -1414,13 +1408,13 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 	
 	private static void addCookie(String s) {
 		String v = s;
-		if(s.indexOf(';') != -1) {
+		if (s.indexOf(';') != -1) {
 			v = s.substring(0, s.indexOf(';'));
 		}
 		System.out.println("addCookie " + s);
-		if(s.indexOf('=') == -1)
+		if (s.indexOf('=') == -1)
 			return;
-		if(cookies == null)
+		if (cookies == null)
 			cookies = new Hashtable();
 		int i = v.indexOf('=');
 		cookies.put(v.substring(0, i).trim(), v.substring(i + 1));
@@ -1428,7 +1422,7 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 	
 	// Приготовить печенья
 	private static void cookCookies() {
-		if(cookies == null) {
+		if (cookies == null) {
 			cookiesStr = "";
 			return;
 		}
@@ -1449,15 +1443,13 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 		cookCookies();
 		try {
 			RecordStore.deleteRecordStore("jchcookie");
-		} catch (Throwable e) {
-		}
+		} catch (Throwable ignored) {}
 		try {
 			RecordStore r = RecordStore.openRecordStore("jchcookie", true);
 			byte[] b = cookiesStr.getBytes();
 			r.addRecord(b, 0, b.length);
 			r.closeRecordStore();
-		} catch (Exception e) {
-		}
+		} catch (Exception ignored) {}
 	}
 	
 	private static String getString(String url) throws IOException {
@@ -1472,7 +1464,7 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 	private static HttpConnection open(String url, int i) throws IOException {
 		try {
 			HttpConnection con = (HttpConnection) Connector.open(url, i);
-			con.setRequestProperty("User-Agent", "Jch/" + version + " " + platform);
+			con.setRequestProperty("User-Agent", "Jch/" + version + " (https://github.com/shinovon/Jch) " + platform);
 			return con;
 		} catch (IOException e) {
 			e.printStackTrace();
@@ -1494,35 +1486,35 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 					case '&': {
 						next: {
 							replaced: {
-								if(l < i + 1) {
+								if (l < i + 1) {
 									sb.append(c);
 									break loop;
 								}
 								try {
 									switch (chars[i + 1]) {
 									case 'a':
-										if(chars[i + 2] == 'm' && chars[i + 3] == 'p' && chars[i + 4] == ';') {
+										if (chars[i + 2] == 'm' && chars[i + 3] == 'p' && chars[i + 4] == ';') {
 											i += 5;
 											sb.append('&');
 											break replaced;
 										}
 										break next;
 									case 'l':
-										if(chars[i + 2] == 't' && chars[i + 3] == ';') {
+										if (chars[i + 2] == 't' && chars[i + 3] == ';') {
 											i += 4;
 											sb.append('<');
 											break replaced;
 										}
 										break next;
 									case 'g':
-										if(chars[i + 2] == 't' && chars[i + 3] == ';') {
+										if (chars[i + 2] == 't' && chars[i + 3] == ';') {
 											i += 4;
 											sb.append('>');
 											break replaced;
 										}
 										break next;
 									case 'q':
-										if(chars[i + 2] == 'u' && chars[i + 3] == 'o' && chars[i + 4] == 't' && chars[i + 5] == ';') {
+										if (chars[i + 2] == 'u' && chars[i + 3] == 'o' && chars[i + 4] == 't' && chars[i + 5] == ';') {
 											i += 6;
 											sb.append('\"');
 											break replaced;
@@ -1530,14 +1522,13 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 										break next;
 									case '#':
 										try {
-											if(chars[i + 4] == ';') {
+											if (chars[i + 4] == ';') {
 												String s = chars[i + 2] + "" + chars[i + 3];
 												sb.append((char)Integer.parseInt(s));
 												i += 5;
 												break replaced;
 											}
-										} catch (Exception e) {
-										}
+										} catch (Exception ignored) {}
 										break next;
 									default:
 										break next;
@@ -1553,18 +1544,17 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 						break;
 					}
 					case '<' : {
-						if(l < i + 1) {
+						if (l < i + 1) {
 							sb.append(c);
 							break loop;
 						}
 						try {
-							if(chars[i + 1] == 'b' && chars[i + 2] == 'r' && chars[i + 3] == '>') {
+							if (chars[i + 1] == 'b' && chars[i + 2] == 'r' && chars[i + 3] == '>') {
 								i += 4;
 								sb.append("\n");
 								break;
 							}
-						} catch (Exception e) {
-						}
+						} catch (Exception ignored) {}
 						sb.append(c);
 						i++;
 						break;
@@ -1600,7 +1590,7 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 		if (text == null || text.length() <= 1)
 			throw new RuntimeException("JSON: Empty text");
 		if (text.charAt(0) != '{')
-			throw new RuntimeException("JSON: Not JSON object: " + text);
+			throw new RuntimeException("JSON: Not JSON object");
 		return (JSONObject) parseJSON(text);
 	}
 
