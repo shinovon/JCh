@@ -55,8 +55,8 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 			+ "cc.nnproject.json<br><br>";
 	
 	private static final String CONFIG_RECORD_NAME = "jchconfig";
-	private static final String DEFAULT_INSTANCE_URL = "2ch.hk";
-	private static final String DEFAULT_PROXY_URL = "http://nnp.nnchan.ru:80/2chproxy.php";
+	private static final String DEFAULT_INSTANCE_URL = "2ch.su";
+	private static final String DEFAULT_PROXY_URL = "http://nnproject.cc:80/hproxy.php?";
 
 	private static final Command exitCmd = new Command("Выход", Command.EXIT, 0);
 	private static final Command backCmd = new Command("Назад", Command.BACK, 0);
@@ -107,8 +107,6 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 	
 	private static TextField setInstanceField;
 	private static TextField setApiProxyField;
-	private static TextField setPreviewProxyField;
-	private static TextField setFileProxyField;
 	private static ChoiceGroup setChoice;
 	private static Gauge setMaxPostsGauge;
 	
@@ -126,6 +124,9 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 	private static Hashtable links = new Hashtable();
 	private static Hashtable spoilers = new Hashtable();
 	private static Hashtable comments = new Hashtable();
+	
+	private static Hashtable files2 = new Hashtable();
+	private static Hashtable links2 = new Hashtable();
 	
 	private static Thread lastThread;
 	
@@ -283,6 +284,9 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 		case RUN_BOARD: {
 			JSONObject j = null;
 			Form f = boardFrm;
+			
+			files2.clear();
+			links2.clear();
 			try {
 				Object result = getResult(currentBoard + (simpleThreads ? "/threads.json" : "/catalog.json"));
 				if(!(result instanceof JSONObject))
@@ -446,10 +450,14 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 		// предупреждалка для эмуляторов
 		// потому что в эмуляторах оно действительно выглядит как говно
 		String s = System.getProperty("os.name");
-		if(s != null) {
-			s = s.toLowerCase();
-			if(s.indexOf("nux") != -1 || s.indexOf("win") != -1 || s.indexOf("mac") != -1) {
-				f.append("\n\nВ эмуляторах содержимое постов может отображаться некорректно!");
+		l: {
+			if(s != null) {
+				s = s.toLowerCase();
+				String k = System.getProperty("kemulator.mod.versionint");
+				if (k != null && Integer.parseInt(k) > 20) break l;
+				if(s.indexOf("nux") != -1 || s.indexOf("win") != -1 || s.indexOf("mac") != -1) {
+					f.append("\n\nВ эмуляторах содержимое постов может отображаться некорректно!");
+				}
 			}
 		}
 		display(mainFrm = f);
@@ -578,6 +586,7 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 				cookies = new Hashtable();
 			cookies.put("usercode_auth", ((TextBox)d).getString());
 			saveCookies();
+			display.setCurrent(mainFrm);
 			return;
 		}
 		if(c == threadGotoStartCmd) {
@@ -592,6 +601,7 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 			s = sub(s, "2ch.");
 			s = sub(s, "hk");
 			s = sub(s, "life");
+			s = sub(s, "su");
 			s = sub(s, "/");
 			if(s.indexOf("/") == -1) {
 				display(mainFrm);
@@ -652,8 +662,6 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 			simpleThreads = setChoice.isSelected(4);
 			int c = direct2ch ? (TextField.URL | TextField.UNEDITABLE) : TextField.URL;
 			setApiProxyField.setConstraints(c);
-			setPreviewProxyField.setConstraints(c);
-			setFileProxyField.setConstraints(directFile ? (TextField.URL | TextField.UNEDITABLE) : TextField.URL);
 		}
 	}
 	
@@ -679,6 +687,9 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 		if(c == fileImgItemOpenCmd) {
 			// открытие файла
 			String path = (String) files.get(item);
+			if (path == null) {
+				path = (String) files2.get(item);
+			}
 			if(path != null) {
 				try {
 					if(midlet.platformRequest(prepareUrl(path, directFile ? null : apiProxyUrl, instanceUrl, true))) {
@@ -692,20 +703,23 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 		}
 		if(c == postLinkItemCmd) {
 			String path = (String) links.get(item);
+			if (path == null) {
+				path = (String) links2.get(item);
+			}
 			//System.out.println(path);
 			if(path != null) {
 				// парс внутренней ссылки
-				if(path.startsWith("/") || path.startsWith("https://2ch.hk/") || path.startsWith("https://2ch.life/") || path.startsWith("https://" + instanceUrl + "/")) {
+				if(path.startsWith("/") || path.startsWith("https://2ch.hk/") || path.startsWith("https://2ch.life/") || path.startsWith("https://".concat(instanceUrl).concat("/"))) {
 					if(path.indexOf("/res/") != -1 && path.indexOf(".html") != -1) {
 						String bd = path;
 						bd = bd.substring(0, bd.indexOf("/res/"));
 						bd = bd.substring(bd.lastIndexOf('/')+1);
 						String tid = path;
-						tid = tid.substring(tid.indexOf("/res/") + "/res/".length(), tid.indexOf(".html"));
+						tid = tid.substring(tid.indexOf("/res/") + 5, tid.indexOf(".html"));
 						//System.out.println(tid);
 						if(path.indexOf("html#") != -1) {
 							String cid = path;
-							cid = cid.substring(cid.indexOf("html#") + "html#".length());
+							cid = cid.substring(cid.indexOf("html#") + 5);
 							//System.out.println(cid);
 							if(tid.equals(currentThread)) {
 								Item i = (Item) comments.get(cid);
@@ -835,9 +849,7 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 			lastThread.interrupt();
 			lastThread = null;
 		}
-		if(threadFrm != null) {
-			clearThreadData();
-		}
+		clearThreadData();
 		//System.out.println(id);
 		currentThread = id;
 		currentBoard = bd;
@@ -956,7 +968,13 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 						fitem.addCommand(fileImgItemOpenCmd);
 						fitem.setDefaultCommand(fileImgItemOpenCmd);
 						fitem.setItemCommandListener(midlet);
-						addFile(fitem, file.getString("path", null), file.getString("thumbnail", null));
+						(f == boardFrm ? Jch.files2 : Jch.files).put(fitem, file.getString("path", null));
+						if(filePreview) {
+							thumbsToLoad.addElement(new Object[] { file.getString("thumbnail", null), fitem });
+							synchronized(thumbLoadLock) {
+								thumbLoadLock.notifyAll();
+							}
+						}
 						f.append(fitem);
 					}
 				}
@@ -998,6 +1016,7 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 	
 	private static void parseHtmlText(Form f, String s) {
 		// новый парс
+		System.out.println(s);
 		recursionParse(f, tidy.parseDOM("<html>".concat(s).concat("</html>")).getDocumentElement().getChildNodes());
 		// здесь покоится старый парс на регексах
 	}
@@ -1081,7 +1100,7 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 								st.setDefaultCommand(postLinkItemCmd);
 								st.setItemCommandListener(midlet);
 							}
-							links.put(st, link);
+							(f == boardFrm ? links2 : links).put(st, link);
 							continue;
 						}
 						if(pk.equals("span")) {
@@ -1140,17 +1159,6 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 			} else if(n.hasChildNodes()) {
 				// рекусрия
 				recursionParse(f, n.getChildNodes());
-			}
-		}
-	}
-
-	private static void addFile(ImageItem img, String path, String thumb) {
-		files.put(img, path);
-		// тумбы
-		if(filePreview) {
-			thumbsToLoad.addElement(new Object[] { thumb, img });
-			synchronized(thumbLoadLock) {
-				thumbLoadLock.notifyAll();
 			}
 		}
 	}
@@ -1244,7 +1252,7 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 			url = url.substring(0, url.length() - 1);
 		if(proxy != null && proxy.length() > 1) {
 			//конкатконкатконкатконкатконкат
-			url = proxy.concat("?u=").concat(encodeUrl("https://".concat(inst).concat("/").concat(url)));
+			url = proxy.concat(encodeUrl("https://".concat(inst).concat("/").concat(url)));
 			if(addCookie && cookiesStr != null) {
 				url = url.concat("&c=").concat(encodeUrl(cookiesStr));
 			}
@@ -1348,6 +1356,7 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 			int redirects = 0;
 			while (r == 301 || r == 302 || r == 303) {
 				String redir = hc.getHeaderField("Location");
+				if (redir == null) break;
 				if (redir.startsWith("/")) {
 					String tmp = url.substring(url.indexOf("//") + 2);
 					String host = url.substring(0, url.indexOf("//")) + "//" + tmp.substring(0, tmp.indexOf("/"));

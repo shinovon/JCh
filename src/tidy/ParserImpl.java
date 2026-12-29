@@ -554,7 +554,7 @@ public class ParserImpl {
                             continue;
                         }
                     }
-                    else if ((node.tag.model & Dict.CM_INLINE) != 0
+                    else if (node.tag != null && (node.tag.model & Dict.CM_INLINE) != 0
                                 && node.tag != tt.tagA
                                         && !((node.tag.model & Dict.CM_OBJECT) != 0)
                                         && (element.tag.model & Dict.CM_INLINE) != 0)
@@ -596,7 +596,7 @@ public class ParserImpl {
                 }
 
                 /* allow any header tag to end current header */
-                if ((node.tag.model & Dict.CM_HEADING) != 0 && (element.tag.model & Dict.CM_HEADING) != 0)
+                if (node.tag != null && element.tag != null && (node.tag.model & Dict.CM_HEADING) != 0 && (element.tag.model & Dict.CM_HEADING) != 0)
                 {
                     if (node.tag == element.tag)
                     {
@@ -673,7 +673,7 @@ public class ParserImpl {
                 }
 
                 /* block level tags end this element */
-                if (!((node.tag.model & Dict.CM_INLINE) != 0))
+                if (node.tag != null && !((node.tag.model & Dict.CM_INLINE) != 0))
                 {
                     if (node.type != Node.StartTag)
                     {
@@ -736,7 +736,7 @@ public class ParserImpl {
                 Report.warning(lexer, element, node, Report.DISCARDING_UNEXPECTED);
             }
 
-            if (!((element.tag.model & Dict.CM_OPT) != 0))
+            if (element.tag != null && !((element.tag.model & Dict.CM_OPT) != 0))
                 Report.warning(lexer, element, node, Report.MISSING_ENDTAG_FOR);
 
             Node.trimEmptyElement(lexer, element);
