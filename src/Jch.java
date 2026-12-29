@@ -47,9 +47,9 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 	private static final String aboutText =
 			  "<h1>JCh</h1><br>"
 			+ "версия <ver><br><br>"
-			+ "Клиент <a href=\"https://2ch.hk\">2ch.hk</a> для Symbian/J2ME устройств<br><br>"
+			+ "Клиент <a href=\"https://2ch.su\">2ch.su</a> для Symbian/J2ME устройств<br><br>"
 			+ "<b>Разработал</b><br>"
-			+ "Shinovon (<a href=\"http://nnp.nnchan.ru\">nnproject</a>)<br><br>"
+			+ "Shinovon (<a href=\"http://nnproject.cc\">nnproject</a>)<br><br>"
 			+ "<b>Использованые библиотеки</b><br>"
 			+ "org.w3c.dom<br>"
 			+ "org.w3c.tidy<br>"
