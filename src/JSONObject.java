@@ -1,5 +1,5 @@
 /*
-Copyright (c) 2021-2026 Arman Jussupgaliyev
+Copyright (c) 2021-2027 Arman Jussupgaliyev
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -30,7 +30,7 @@ import java.util.Hashtable;
  * Usage:<p><code>JSONObject obj = getObject(str);</code></p>
  * <b>Use with proguard argument</b>: <p><code>-optimizations !code/simplification/object</code>
  * @author Shinovon
- * @version 2.6a (Shrinked)
+ * @version 2.7 (Shrinked)
  */
 public class JSONObject {
 
@@ -49,7 +49,7 @@ public class JSONObject {
 			if (has(name)) {
 				Object o = table.get(name);
 				if (o instanceof String[])
-					table.put(name, o = Jch.parseJSON(((String[]) o)[0]));
+					table.put(name, o = Jch.parseJSON(((String[]) o)[0], Jch.GETTER_PARSE_DEPTH));
 				if (o == Jch.json_null)
 					return null;
 				return o;
@@ -351,7 +351,7 @@ public class JSONObject {
 			String k = (String) keys.nextElement();
 			Object v = table.get(k);
 			if (v instanceof String[])
-				table.put(k, v = Jch.parseJSON(((String[]) v)[0]));
+				table.put(k, v = Jch.parseJSON(((String[]) v)[0], Integer.MAX_VALUE));
 			if (v instanceof JSONObject) {
 				v = ((JSONObject) v).toTable();
 			} else if (v instanceof JSONArray) {
@@ -380,7 +380,7 @@ public class JSONObject {
 			s.append("\"").append(k).append("\": ");
 			Object v = get(k);
 			if (v instanceof String[])
-				table.put(k, v = Jch.parseJSON(((String[]) v)[0]));
+				table.put(k, v = Jch.parseJSON(((String[]) v)[0], Integer.MAX_VALUE));
 			if (v instanceof JSONObject) {
 				s.append(((JSONObject) v).format(l + 1));
 			} else if (v instanceof JSONArray) {

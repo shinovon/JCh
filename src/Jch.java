@@ -443,7 +443,7 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 			version = midlet.getAppProperty("MIDlet-Version");
 		try {
 			RecordStore r = RecordStore.openRecordStore(CONFIG_RECORD_NAME, false);
-			JSONObject j = parseObject(new String(r.getRecord(1), "UTF-8"));
+			JSONObject j = parseObject(new String(r.getRecord(1), "UTF-8"), 2);
 			r.closeRecordStore();
 			direct2ch = j.getBoolean("direct", direct2ch);
 			instanceUrl = j.getString("instance", instanceUrl);
@@ -1243,9 +1243,9 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 		// проверка на жсон
 		char c = ((String) result).charAt(0);
 		if (c == '{')
-			return parseObject((String) result);
+			return parseObject((String) result, INITIAL_PARSE_DEPTH);
 		else if (c == '[')
-			return parseArray((String) result);
+			return parseArray((String) result, INITIAL_PARSE_DEPTH);
 		return result;
 	}
 
@@ -1254,19 +1254,23 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 	}
 
 	private static String prepareUrl(String url, String proxy, String inst, boolean addCookie) {
-		if (url.startsWith("/")) url = url.substring(1);
-		if (url.endsWith("&") || url.endsWith("?"))
-			url = url.substring(0, url.length() - 1);
-		if (proxy != null && proxy.length() > 1) {
-			//конкатконкатконкатконкатконкат
-			url = proxy.concat(encodeUrl("https://".concat(inst).concat("/").concat(url)));
-			if (addCookie && cookiesStr != null) {
-				url = url.concat("&c=").concat(encodeUrl(cookiesStr));
-			}
-		} else {
-			url = "https://".concat(inst).concat("/").concat(url);
+		StringBuffer sb = new StringBuffer(url);
+		{
+			if (sb.charAt(0) == '/') sb.deleteCharAt(0);
+			char c = sb.charAt(sb.length() - 1);
+			if (c == '&' || c == '?') sb.deleteCharAt(sb.length() - 1);
 		}
-		return url;
+		sb.insert(0, '/').insert(0, inst).insert(0, "https://");
+		if (proxy != null && proxy.length() > 1) {
+			url = proxy.concat(url(sb.toString()));
+			if (addCookie && cookiesStr != null) {
+				sb.setLength(0);
+				appendUrl(sb.append(url).append("&c="), cookiesStr);
+				url = sb.toString();
+			}
+			return url;
+		}
+		return sb.toString();
 	}
 
 	private static void destroyApp() {
@@ -1307,43 +1311,58 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 		return r;
 	}
 
-	private static String encodeUrl(String s) {
-		StringBuffer sbuf = new StringBuffer();
-		int len = s.length();
-		for (int i = 0; i < len; i++) {
-			int ch = s.charAt(i);
-			if ((65 <= ch) && (ch <= 90)) {
-				sbuf.append((char) ch);
-			} else if ((97 <= ch) && (ch <= 122)) {
-				sbuf.append((char) ch);
-			} else if ((48 <= ch) && (ch <= 57)) {
-				sbuf.append((char) ch);
-			} else if (ch == 32) {
-				sbuf.append("%20");
-			} else if (ch == '/') {
-				sbuf.append("%2F");
-			} else if (ch == ':') {
-				sbuf.append("%3A");
-			} else if ((ch == 45) || (ch == 95) || (ch == 46) || (ch == 33) || (ch == 126) || (ch == 42) || (ch == 39)
-					|| (ch == 40) || (ch == 41) || (ch == 58) || (ch == 47)) {
-				sbuf.append((char) ch);
-			} else if (ch <= 127) {
-				sbuf.append(hex(ch));
-			} else if (ch <= 2047) {
-				sbuf.append(hex(0xC0 | ch >> 6));
-				sbuf.append(hex(0x80 | ch & 0x3F));
-			} else {
-				sbuf.append(hex(0xE0 | ch >> 12));
-				sbuf.append(hex(0x80 | ch >> 6 & 0x3F));
-				sbuf.append(hex(0x80 | ch & 0x3F));
-			}
-		}
-		return sbuf.toString();
+	public static String url(String url) {
+		return appendUrl(new StringBuffer(), url).toString();
 	}
 
-	private static String hex(int ch) {
-		String s = Integer.toHexString(ch);
-		return "%" + (s.length() < 2 ? "0" : "") + s;
+	public static StringBuffer appendUrl(StringBuffer sb, String url) {
+		int l = url.length();
+		for (int i = 0; i < l; i++) {
+			int c = url.charAt(i);
+			if (65 <= c && c <= 90) {
+				sb.append((char) c);
+			} else if (97 <= c && c <= 122) {
+				sb.append((char) c);
+			} else if (48 <= c && c <= 57) {
+				sb.append((char) c);
+			} else if (c == 32) {
+				sb.append("%20");
+			} else if (c == 45 || c == 95 || c == 46 || c == 33 || c == 126 || c == 42 || c == 39 || c == 40
+					|| c == 41) {
+				sb.append((char) c);
+			} else if (c <= 127) {
+				sb.append('%');
+				byte b = (byte) c;
+				sb.append(Integer.toHexString(b >> 4 & 0xf));
+				sb.append(Integer.toHexString(b & 0xf));
+			} else if (c <= 2047) {
+				sb.append('%');
+				byte b = (byte) (0xC0 | c >> 6);
+				sb.append(Integer.toHexString(b >> 4 & 0xf));
+				sb.append(Integer.toHexString(b & 0xf));
+
+				sb.append('%');
+				b = (byte) (0x80 | c & 0x3F);
+				sb.append(Integer.toHexString(b >> 4 & 0xf));
+				sb.append(Integer.toHexString(b & 0xf));
+			} else {
+				sb.append('%');
+				byte b = (byte) (0xE0 | c >> 12);
+				sb.append(Integer.toHexString(b >> 4 & 0xf));
+				sb.append(Integer.toHexString(b & 0xf));
+
+				sb.append('%');
+				b = (byte) (0x80 | c >> 6 & 0x3F);
+				sb.append(Integer.toHexString(b >> 4 & 0xf));
+				sb.append(Integer.toHexString(b & 0xf));
+
+				sb.append('%');
+				b = (byte) (0x80 | c & 0x3F);
+				sb.append(Integer.toHexString(b >> 4 & 0xf));
+				sb.append(Integer.toHexString(b & 0xf));
+			}
+		}
+		return sb;
 	}
 
 	private static byte[] get(String url) throws IOException {
@@ -1590,8 +1609,12 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 
 	// cc.nnproject.json.JSON
 
-	// parse all nested elements once
-	static final boolean parse_members = false;
+	// parse all nested elements at once
+	static final boolean PARSE_FULLY = false;
+	// default initial parsing depth limit
+	static final int INITIAL_PARSE_DEPTH = 2;
+	// default parsing depth limit of parsing in getters
+	static final int GETTER_PARSE_DEPTH = 0;
 
 	// used for storing nulls, get methods must return real null
 	public static final Object json_null = new Object();
@@ -1599,20 +1622,20 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 	public static final Boolean TRUE = new Boolean(true);
 	public static final Boolean FALSE = new Boolean(false);
 
-	public static JSONObject parseObject(String text) {
+	public static JSONObject parseObject(String text, int maxDepth) {
 		if (text == null || text.length() <= 1)
 			throw new RuntimeException("JSON: Empty text");
 		if (text.charAt(0) != '{')
-			throw new RuntimeException("JSON: Not JSON object");
-		return (JSONObject) parseJSON(text);
+			throw new RuntimeException("JSON: Not JSON object: ".concat(text));
+		return (JSONObject) parseJSON(text, 0, text.length(), maxDepth);
 	}
 
-	public static JSONArray parseArray(String text) {
+	public static JSONArray parseArray(String text, int maxDepth) {
 		if (text == null || text.length() <= 1)
 			throw new RuntimeException("JSON: Empty text");
 		if (text.charAt(0) != '[')
 			throw new RuntimeException("JSON: Not JSON array");
-		return (JSONArray) parseJSON(text);
+		return (JSONArray) parseJSON(text, 0, text.length(), maxDepth);
 	}
 
 	static Object getJSON(Object obj) {
@@ -1625,7 +1648,7 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 		return obj == null ? json_null : obj;
 	}
 
-	static Object parseJSON(String str, int start, int end) {
+	static Object parseJSON(String str, int start, int end, int depth) {
 		char first = str.charAt(start);
 		while (first <= ' ') {
 			first = str.charAt(++start);
@@ -1762,8 +1785,8 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 				} else {
 					char c = str.charAt(i);
 					Object value;
-					if (parse_members || (c != '{' && c != '[')) {
-						value = parseJSON(str, i, splIndex);
+					if (PARSE_FULLY || depth > 0 || (c != '{' && c != '[')) {
+						value = parseJSON(str, i, splIndex, depth - 1);
 					} else {
 						// leave value as JSONString to parse it later
 						value = new String[] {(String) str.substring(i, splIndex)};
@@ -1811,8 +1834,8 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 	}
 	
 	// compatibility
-	public static Object parseJSON(String str) {
-		return parseJSON(str, 0, str.length());
+	public static Object parseJSON(String str, int maxDepth) {
+		return parseJSON(str, 0, str.length(), maxDepth);
 	}
 
 	// transforms string for exporting
@@ -1929,5 +1952,5 @@ public class Jch extends MIDlet implements CommandListener, ItemCommandListener,
 		}
 	}
 
-	// endregion
+	// endregion JSON
 }
